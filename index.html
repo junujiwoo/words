@@ -60,8 +60,11 @@ const LESSONS_BY_LEVEL = {
 };
 
 // 링크 규칙: 이동할 주소
-const href = (level, section, lesson) =>
-  `${section}.html?level=${encodeURIComponent(level)}&lesson=${encodeURIComponent(lesson)}`;
+const href = (level, section, lesson) => {
+  const n = parseInt(lesson);
+  if (section === "vocab") return `word_2026.html?level=${encodeURIComponent(level)}&lesson=${n}`;
+  return `${section}.html?level=${encodeURIComponent(level)}&lesson=${n}`;
+};
 // ==================================
 
 let current = localStorage.getItem("level");
