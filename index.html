@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세종한국어</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1017; --panel:#1b1c28; --line:#2c2d44; --chip:#1f2030;
+  --text:#f2f2f8; --muted:#9a9bb5; --accent:#7c5cf0; --accent-text:#8f73ff;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Noto Sans KR",system-ui,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;gap:16px;padding:0 56px;height:136px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{font-size:36px;font-weight:900;letter-spacing:-1px;margin-right:12px}
+.logo span{color:var(--accent-text)}
+#levels{display:flex;gap:14px;flex-wrap:wrap}
+.level{font:700 24px "Noto Sans KR",sans-serif;color:var(--muted);background:var(--chip);border:1px solid var(--line);border-radius:14px;padding:0 34px;height:68px;cursor:pointer}
+.level:hover{color:var(--text)}
+.level.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.level:focus-visible,.lesson:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+main{max-width:1560px;margin:88px auto;padding:0 32px;display:grid;grid-template-columns:repeat(3,1fr);gap:36px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:28px;padding:56px 48px;min-height:520px}
+.card h2{display:flex;align-items:center;gap:22px;font-size:34px;font-weight:700}
+.card h2 .icon{font-size:44px}
+.card hr{border:0;border-top:1px solid var(--line);margin:48px 0 36px}
+.lessons{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.lesson{font:700 24px "Noto Sans KR",sans-serif;color:var(--text);background:var(--chip);border:1px solid var(--line);border-radius:14px;height:72px;cursor:pointer;text-decoration:none;display:flex;align-items:center;justify-content:center}
+.lesson:hover{border-color:var(--accent);background:#262842}
+@media(max-width:1100px){main{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){header{padding:16px;height:auto;flex-wrap:wrap}main{grid-template-columns:1fr;margin:32px auto}.card{padding:32px 24px;min-height:0}.level{height:52px;padding:0 22px;font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">세종<span>한국어</span></div>
+  <nav id="levels"></nav>
+</header>
+<main id="sections"></main>
+
+<script>
+// ===== 설정: 여기만 수정하세요 =====
+const LEVELS = ["1A","1B","2A","2B","3A","3B","4A","4B"]; // 학년 추가/삭제
+const DEFAULT_LEVEL = "1A";
+
+// type: "lessons" = 과 버튼 표시, "empty" = 빈 카드 / 항목 추가·삭제 자유
+const SECTIONS = [
+  { id:"reader",   icon:"📝", title:"익힘책",  type:"lessons" },
+  { id:"textbook", icon:"📖", title:"교재",    type:"empty" },
+  { id:"extra",    icon:"➕", title:"더하기책", type:"empty" },
+  { id:"vocab",    icon:"🎤", title:"어휘",    type:"lessons" },
+  { id:"game",     icon:"🎮", title:"게임",    type:"empty" },
+];
+
+// 학년별 과 이름 (없으면 DEFAULT_LESSONS 사용)
+const DEFAULT_LESSONS = ["1과","2과","3과","4과","5과","6과","7과","8과","9과","10과"];
+const LESSONS_BY_LEVEL = {
+  // "2A": ["1과","2과","3과","4과","5과","6과","7과","8과"],
+};
+
+// 링크 규칙: 이동할 주소
+const href = (level, section, lesson) =>
+  `${section}.html?level=${encodeURIComponent(level)}&lesson=${encodeURIComponent(lesson)}`;
+// ==================================
+
+let current = localStorage.getItem("level");
+if (!LEVELS.includes(current)) current = DEFAULT_LEVEL;
+
+const levelsEl = document.getElementById("levels");
+const sectionsEl = document.getElementById("sections");
+
+function renderLevels(){
+  levelsEl.innerHTML = "";
+  LEVELS.forEach(l => {
+    const b = document.createElement("button");
+    b.className = "level" + (l === current ? " active" : "");
+    b.textContent = l;
+    b.onclick = () => { current = l; localStorage.setItem("level", l); renderLevels(); renderSections(); };
+    levelsEl.appendChild(b);
+  });
+}
+
+function renderSections(){
+  const lessons = LESSONS_BY_LEVEL[current] || DEFAULT_LESSONS;
+  sectionsEl.innerHTML = "";
+  SECTIONS.forEach(s => {
+    const card = document.createElement("section");
+    card.className = "card";
+    card.innerHTML = `<h2><span class="icon">${s.icon}</span>${s.title}</h2>`;
+    if (s.type === "lessons") {
+      card.insertAdjacentHTML("beforeend", `<hr><div class="lessons">${
+        lessons.map(n => `<a class="lesson" href="${href(current, s.id, n)}">${n}</a>`).join("")
+      }</div>`);
+    }
+    sectionsEl.appendChild(card);
+  });
+}
+
+renderLevels();
+renderSections();
+</script>
+</body>
+</html>
