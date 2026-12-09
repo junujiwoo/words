@@ -145,13 +145,10 @@ async function hasAny(list){
 }
 const imgList=w=>{const b=nm(w,'img');return [...new Set([b.normalize('NFC'),b.normalize('NFD')])].map(n=>IMGDIR+encodeURIComponent(n)+'.jpg')};
 
-// mp3와 그림이 모두 있는 단어만 남김
+// mp3가 있는 단어만 남김 (그림이 없어도 통과, 그림이 없으면 글자만 표시)
 async function onlyExisting(d){
   const gs=await Promise.all(groupsOf(d).map(async g=>{
-    const ok=await Promise.all(g.words.map(async w=>{
-      const [m,i]=await Promise.all([hasAny(mp3List(w)),hasAny(imgList(w))]);
-      return m!==false&&i!==false;
-    }));
+    const ok=await Promise.all(g.words.map(async w=>(await hasAny(mp3List(w)))!==false));
     const f=ok.slice(0,g.fixed??0).filter(Boolean).length;
     return {...g,fixed:f,words:g.words.filter((_,k)=>ok[k])};
   }));
