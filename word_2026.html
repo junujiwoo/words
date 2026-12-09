@@ -14,7 +14,6 @@ main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
 header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-bottom:8px;gap:10px}
 header #uname{font-weight:700;color:var(--ink);text-align:center;white-space:nowrap}
 header #cnt{color:var(--sub);text-align:right;white-space:nowrap}
-.hr.api{justify-content:flex-end;margin-bottom:12px;font-size:.9rem;color:var(--sub)}
 .hr{display:flex;align-items:center;gap:12px}
 .hr label{display:flex;align-items:center;gap:6px;cursor:pointer}
 h1{font-size:1.3rem;margin:0}
@@ -55,15 +54,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 .card .ctl{margin:0}
 #resBody:not(:empty){margin-bottom:8px}
-.score{display:flex;align-items:center;gap:12px;margin-bottom:8px}
-.score b{font-size:2rem;min-width:4ch}
-.score i{flex:1;height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
-.score i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--acc)}
 ul{padding-left:20px;margin:8px 0}
 li span{color:var(--sub)}
 .fb{margin:8px 0 0}
-dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:420px;width:92%}
-dialog input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;margin:8px 0}
 </style>
 </head>
 <body>
@@ -73,7 +66,6 @@ dialog input{width:100%;padding:10px;border:1px solid var(--line);border-radius:
   <span id="uname"></span>
   <span id="cnt"></span>
 </header>
-<div class="hr api"><label><input type="checkbox" id="apiOn"> API 분석</label><button id="cfg" hidden>API 키 설정</button></div>
 
 <section id="units">
   <p class="msg" id="um"></p>
@@ -100,17 +92,10 @@ dialog input{width:100%;padding:10px;border:1px solid var(--line);border-radius:
 </section>
 </main>
 
-<dialog id="dlg">
-  <label for="key">Gemini API 키</label>
-  <input id="key" type="password" autocomplete="off">
-  <div class="ctl"><button id="ksave" class="pri">저장</button><button id="kclose">닫기</button></div>
-</dialog>
 
 <script>
 const BASE='word_2026S/';
 let MP3DIR=BASE+'mp3/',IMGDIR=BASE+'jpg/'; // 단원 JSON의 mp3Dir / imgDir로 덮어씀
-let MODEL='gemini-3.5-flash-lite';
-let APIKEY='';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let curAudio=null,seq=false,vadTimer=null,actx=null,vadSrc=null,vadStream=null;
@@ -125,26 +110,12 @@ const fname=w=>encodeURIComponent(nm(w,'mp3').normalize('NFC'));
 const setSt=t=>$('st').textContent=t;
 const setReady=v=>document.querySelectorAll('.ctl.row button').forEach(b=>b.disabled=!v); // JSON 로드 전에는 버튼 비활성
 setReady(false);
-const getKey=()=>{if(APIKEY)return APIKEY;try{return localStorage.getItem('gkey')||''}catch(e){return ''}};
 
-// API 분석 옵션: 기본 꺼짐
-try{$('apiOn').checked=localStorage.getItem('apiOn')==='1'}catch(e){}
-const syncApi=()=>{$('cfg').hidden=!$('apiOn').checked};
-$('apiOn').onchange=()=>{try{localStorage.setItem('apiOn',$('apiOn').checked?'1':'0')}catch(e){}syncApi()};
-syncApi();
 
-fetch(BASE+'setting.json')
-  .then(r=>r.ok?r.json():null)
-  .then(o=>{
-    if(!o)return;
-    if(o.model)MODEL=o.model;
-    if(o.apiKey)APIKEY=o.apiKey;
-  })
-  .catch(()=>{})
-  .finally(()=>{
-    const P=new URLSearchParams(location.search);
-    loadUnit(P.get('level')+String(P.get('lesson')).padStart(2,'0'));
-  });
+{
+  const P=new URLSearchParams(location.search);
+  loadUnit(P.get('level')+String(P.get('lesson')).padStart(2,'0'));
+}
 
 async function loadUnit(u){
   $('um').textContent='불러오는 중...';$('pickWrap').hidden=true;
@@ -322,8 +293,7 @@ function onStop(){
   const blob=new Blob(chunks,{type:rec.mimeType});
   const w=cur;
   mine=blob;
-  if($('apiOn').checked){analyze(blob,w);return}
-  // API 끔: 1초 후 정답 소리 재생
+  // 1초 후 정답 소리 재생 후 자동으로 다음 단어
   $('resBody').innerHTML='';reveal();setSt('');
   setTimeout(()=>answerThenNext(w,800),1000);
 }
@@ -335,94 +305,6 @@ async function answerThenNext(w,delay){
   if(w!==cur||$('rec').classList.contains('live'))return;
   await sleep(delay);
   if(w===cur&&!$('rec').classList.contains('live'))next();
-}
-
-async function toWav(blob){
-  const ctx=new AudioContext({sampleRate:16000});
-  const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
-  const x=buf.getChannelData(0);
-  const v=new DataView(new ArrayBuffer(44+x.length*2));
-  const s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
-  s(0,'RIFF');v.setUint32(4,36+x.length*2,true);s(8,'WAVEfmt ');
-  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
-  v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
-  s(36,'data');v.setUint32(40,x.length*2,true);
-  let q=0;
-  for(let i=0;i<x.length;i++){v.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*0x7fff,true);q+=x[i]*x[i]}
-  ctx.close();
-  const o=new Blob([v],{type:'audio/wav'});
-  o.rms=Math.sqrt(q/Math.max(1,x.length));
-  return o;
-}
-const toB64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)});
-
-async function gem(parts){
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,{
-    method:'POST',
-    headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},
-    body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:0}})
-  });
-  const j=await r.json();
-  if(!r.ok)throw new Error(j.error?.message||r.status);
-  return JSON.parse(j.candidates[0].content.parts[0].text);
-}
-
-const NW=5; // 전체 소리 후보 수
-const HG=s=>[...String(s||'').normalize('NFC')].filter(c=>c>='가'&&c<='힣');
-
-// 자모 단위 편집거리 유사율 (0~100)
-function sim(a,b){
-  const n=s=>[...String(s).replace(/[\s.,!?~]/g,'').normalize('NFD')];
-  a=n(a);b=n(b);
-  if(!a.length||!b.length)return 0;
-  const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);
-  for(let j=1;j<=b.length;j++)d[0][j]=j;
-  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)
-    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
-  return Math.round(100*(1-d[a.length][b.length]/Math.max(a.length,b.length)));
-}
-
-async function analyze(blob,w){
-  if(!getKey()){setSt('API 키를 먼저 설정하세요.');$('dlg').showModal();return}
-  setSt('분석 중...');
-  const target=w.ko;
-  const tw=HG(target).join('');
-  const quiet={score:0,target,heard:'',words:[],rank:0};
-  // 오디오만 전송 (정답은 보내지 않음)
-  const prompt=`첨부된 녹음은 한국어를 배우는 외국인 학습자가 한 단어를 발음한 것입니다. 단어가 무엇인지 알려 주지 않으며, 추측하지 않습니다.
-녹음 전체를 이어서 들은 소리를 한글로 적은 후보 ${NW}개를 유사율이 높은 순서로 나열하세요.
-- 유사율 p는 0~100 정수이며, 들린 소리가 그 후보의 소리와 얼마나 비슷한지입니다. 완전히 같게 들리면 90 이상, 한 음절의 첫소리·모음·받침 중 하나만 다르면 40~70, 그 이상 다르면 30 이하입니다.
-- 철자가 아니라 실제로 난 소리를 적습니다. 연음, 경음화, 비음화 등 실제로 난 소리를 그대로 반영합니다.
-- 사전에 없는 소리, 뜻이 없는 소리도 후보에 포함합니다. 흔한 단어로 고쳐 쓰지 않습니다.
-- 1순위는 실제로 들린 소리와 가장 가까운 것입니다. 나머지 후보에는 첫소리·모음·받침, 예사소리/된소리/거센소리, 받침의 유무, 음절의 순서나 개수가 달라진 소리를 비슷한 정도에 따라 넣습니다.
-- 소리가 없으면 words를 빈 배열로 합니다.
-JSON만 출력: {"words":[{"s":"","p":0}]}`;
-  try{
-    const wav=await toWav(blob);
-    if(wav.rms<0.003){show(quiet,w);return}
-    const o=await gem([{inline_data:{mime_type:'audio/wav',data:await toB64(wav)}},{text:prompt}]);
-    const W=(Array.isArray(o.words)?o.words:[])
-      .map(c=>({s:HG(c.s).join(''),p:Math.max(0,Math.min(100,Math.round(+c.p)||0))}))
-      .filter(c=>c.s).sort((a,b)=>b.p-a.p).slice(0,NW);
-    if(!W.length||!tw){show(quiet,w);return}
-    // 후보마다 정답과의 자모 유사도를 구하고, 1위 후보 대비 유사율로 할인한 값 중 최댓값을 점수로 사용
-    const top=Math.max(1,W[0].p);
-    W.forEach(x=>{x.sim=sim(x.s,tw);x.val=Math.round(x.sim*Math.min(1,x.p/top))});
-    const score=Math.max(...W.map(x=>x.val));
-    const k=W.findIndex(x=>x.s===tw);
-    show({score,target,heard:W[0].s,words:W,rank:k<0?0:k+1},w);
-  }catch(err){setSt('분석 오류: '+err.message)}
-  finally{setTimeout(()=>answerThenNext(w,3000),1000)}
-}
-
-function show(o,w){
-  if(w!==cur)return;
-  const ls=o.words.map(x=>`<li>${x.s===HG(o.target).join('')?'✅':''} <b>${esc(x.s)}</b> <span>들린 확률 ${x.p}% · 정답과 글자 유사도 ${x.sim}%</span></li>`).join('');
-  const fb=!o.heard?'소리가 잘 들리지 않았어요. 다시 말해 보세요.':o.score>=95?'정확하게 발음했어요!':o.score>=70?'거의 맞았어요. 들린 소리와 정답의 차이를 확인하고 다시 말해 보세요.':'정답과 많이 달랐어요. 정답을 다시 듣고 천천히 따라 해 보세요.';
-  $('resBody').innerHTML=`<div class="score" style="--p:${o.score}%"><b>${o.score}%</b><i></i></div>
-    <div>정답 <b>${esc(w.ko)}</b> / 들린 소리 <b>${esc(o.heard||'(인식 안 됨)')}</b></div>
-    ${ls?'<ul>'+ls+'</ul>':''}<p class="fb"><span>정답 소리 ${o.rank?o.rank+'위':'후보 밖'}</span><br>${fb}</p>`;
-  reveal();setSt('');
 }
 
 $('rec').onclick=()=>{stopSeq();if(!$('rec').classList.contains('live'))flash($('rec'));toggleRec()};
@@ -471,9 +353,6 @@ $('again').onclick=async()=>{ // 듣기 + 글자 확인 + 초기화
 $('fRe').onclick=()=>{flash($('fRe'));deck=[];first=true;next()};
 $('fMain').onclick=()=>{flash($('fMain'));location.href='index.html'};
 $('fNext').onclick=()=>{flash($('fNext'));location.href='word_2026.html?level='+encodeURIComponent(LVL)+'&lesson='+(LSN+1)};
-$('cfg').onclick=()=>{$('key').value=getKey();$('dlg').showModal()};
-$('kclose').onclick=()=>$('dlg').close();
-$('ksave').onclick=()=>{try{localStorage.setItem('gkey',$('key').value.trim())}catch(e){}$('dlg').close()};
 </script>
 </body>
 </html>
