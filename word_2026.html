@@ -38,6 +38,8 @@ button.pri{background:var(--acc);color:var(--accT);border-color:var(--acc)}
 /* 버튼별 색상. 누르면 잠깐 회색으로 바뀌었다가 돌아옴 */
 .ctl.row button{flex:1 1 0;min-width:0;padding:14px 2px;font-size:.9rem;font-weight:700;color:#fff;border:0;transition:background .12s,transform .12s}
 .ctl.row button:active{transform:scale(.96)}
+.ctl.row button{font-size:1.15rem}
+.ic{width:1.5em;height:1.5em;vertical-align:-.35em}
 #seq{background:#8b5cf6}
 #again{background:#f59e0b}
 #skip{background:#3b82f6}
@@ -76,8 +78,8 @@ li span{color:var(--sub)}
   </div>
   <div class="ctl row">
     <button id="seq">▶▶ 연속듣기</button>
-    <button id="again">🔊 듣기</button>
-    <button id="skip">⏭ 다음</button>
+    <button id="again"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg> 듣기</button>
+    <button id="skip">▶︎ 다음</button>
   </div>
   <p class="msg" id="st"></p>
   <div class="card" id="res" hidden>
