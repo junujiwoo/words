@@ -38,11 +38,9 @@ button.pri{background:var(--acc);color:var(--accT);border-color:var(--acc)}
 /* 버튼별 색상. 누르면 잠깐 회색으로 바뀌었다가 돌아옴 */
 .ctl.row button{flex:1 1 0;min-width:0;padding:14px 2px;font-size:.9rem;font-weight:700;color:#fff;border:0;transition:background .12s,transform .12s}
 .ctl.row button:active{transform:scale(.96)}
-#skip{background:#3b82f6}
 #seq{background:#8b5cf6}
 #again{background:#f59e0b}
-#rec{flex:2 1 0!important;padding:18px 4px!important;font-size:1.1rem!important;background:#0f9d8a}
-#rec.live{background:var(--bad)}
+#skip{background:#3b82f6}
 .ctl.row button.gray{background:#8a8f96!important}
 #fin{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:color-mix(in srgb,var(--bg) 82%,transparent)}
 #fin b{font-size:1.4rem;margin-bottom:4px}
@@ -77,10 +75,9 @@ li span{color:var(--sub)}
     <div id="fin" hidden><b>🎉 모두 마쳤어요!</b><button id="fRe">다시하기</button><button id="fMain">메인</button><button id="fNext"></button></div>
   </div>
   <div class="ctl row">
-    <button id="skip">⏭ 건너뛰기</button>
     <button id="seq">▶▶ 연속듣기</button>
     <button id="again">🔊 듣기</button>
-    <button id="rec">🎤 말하기</button>
+    <button id="skip">⏭ 다음</button>
   </div>
   <p class="msg" id="st"></p>
   <div class="card" id="res" hidden>
@@ -239,73 +236,6 @@ function play(w){
   });
 }
 
-async function toggleRec(){
-  if(rec&&rec.state==='recording'){rec.stop();return}
-  try{
-    // 스트림을 한 번만 얻어 재사용 (매번 허용 팝업 방지)
-    if(!stream||!stream.active)stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    stream.getAudioTracks().forEach(t=>t.enabled=true);
-  }catch(e){setSt('마이크를 사용할 수 없습니다: '+e.message);return}
-  chunks=[];rec=new MediaRecorder(stream);
-  rec.ondataavailable=e=>chunks.push(e.data);
-  rec.onstop=onStop;
-  rec.start();
-  $('rec').classList.add('live');$('rec').textContent='■ 정지';setSt('듣고 있습니다... 말이 끝나면 자동으로 멈춥니다.');
-  startVad();
-}
-
-// 말이 끝나면 자동 정지 (말 시작 후 0.9초 무음, 6초간 무음, 최대 10초)
-function startVad(){
-  if(!actx)actx=new AudioContext();
-  actx.resume();
-  if(vadStream!==stream){vadSrc=actx.createMediaStreamSource(stream);vadStream=stream}
-  const an=actx.createAnalyser();an.fftSize=1024;vadSrc.connect(an);
-  const buf=new Float32Array(an.fftSize),t0=Date.now();
-  let heard=false,last=0,noise=0;
-  clearInterval(vadTimer);
-  vadTimer=setInterval(()=>{
-    an.getFloatTimeDomainData(buf);
-    let q=0;for(const v of buf)q+=v*v;
-    const rms=Math.sqrt(q/buf.length),t=Date.now()-t0;
-    if(t<250){noise=Math.max(noise,rms);return}
-    if(rms>Math.max(0.02,noise*3)){heard=true;last=Date.now()}
-    if((heard&&Date.now()-last>900)||(!heard&&t>6000)||t>10000){
-      clearInterval(vadTimer);vadSrc.disconnect(an);
-      if(rec&&rec.state==='recording')rec.stop();
-    }
-  },50);
-}
-
-// 결과 표시 + 글자 공개, 1초 후 다음 활성화
-function reveal(){
-  $('res').hidden=false;$('word').hidden=false;
-  $('next').disabled=true;const w=cur;
-  setTimeout(()=>{if(w===cur)$('next').disabled=false},1000);
-}
-
-function onStop(){
-  clearInterval(vadTimer);
-  stream.getAudioTracks().forEach(t=>t.enabled=false); // stop() 대신 음소거만
-  $('rec').classList.remove('live');$('rec').textContent='🎤 말하기';
-  const blob=new Blob(chunks,{type:rec.mimeType});
-  const w=cur;
-  mine=blob;
-  // 1초 후 정답 소리 재생 후 자동으로 다음 단어
-  $('resBody').innerHTML='';reveal();setSt('');
-  setTimeout(()=>answerThenNext(w,800),1000);
-}
-
-// 정답 소리 재생 후 자동으로 다음 단어로 이동
-async function answerThenNext(w,delay){
-  if(w!==cur)return;
-  await play(w);
-  if(w!==cur||$('rec').classList.contains('live'))return;
-  await sleep(delay);
-  if(w===cur&&!$('rec').classList.contains('live'))next();
-}
-
-$('rec').onclick=()=>{stopSeq();if(!$('rec').classList.contains('live'))flash($('rec'));toggleRec()};
-$('next').onclick=()=>{stopSeq();next()};
 const flash=b=>{b.classList.add('gray');setTimeout(()=>b.classList.remove('gray'),250)};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function stopSeq(){
@@ -313,13 +243,8 @@ function stopSeq(){
   seq=false;if(curAudio)curAudio.pause();
   $('seq').textContent='▶▶ 연속듣기';
 }
-function stopRec(){
-  clearInterval(vadTimer);
-  if(rec&&rec.state==='recording'){rec.onstop=()=>stream.getAudioTracks().forEach(t=>t.enabled=false);rec.stop()}
-  $('rec').classList.remove('live');$('rec').textContent='🎤 말하기';
-}
 $('skip').onclick=async()=>{ // 정답을 듣고 다음으로
-  flash($('skip'));stopSeq();stopRec();
+  flash($('skip'));stopSeq();
   const w=cur=({...cur});$('skip').disabled=true;$('word').hidden=false;
   await play(w);$('skip').disabled=false;
   if(w===cur)next();
@@ -327,7 +252,7 @@ $('skip').onclick=async()=>{ // 정답을 듣고 다음으로
 $('seq').onclick=async()=>{ // 남은 단어를 마지막까지 연속으로 듣기
   flash($('seq'));
   if(seq){stopSeq();return}
-  stopRec();cur={...cur};mine=null;$('res').hidden=true;setSt('');
+  cur={...cur};mine=null;$('res').hidden=true;setSt('');
   seq=true;$('seq').textContent='■ 정지';
   while(seq){
     const w=cur;$('word').hidden=false;
@@ -340,7 +265,7 @@ $('seq').onclick=async()=>{ // 남은 단어를 마지막까지 연속으로 듣
   if(seq){stopSeq();if(!deck.length)showFin();else if(!$('img').hidden)$('word').hidden=true}
 };
 $('again').onclick=async()=>{ // 듣기 + 글자 확인 + 초기화
-  flash($('again'));stopSeq();stopRec();
+  flash($('again'));stopSeq();
   cur={...cur}; // 진행 중이던 분석/타이머 무효화
   mine=null;
   $('res').hidden=true;setSt('');$('word').hidden=false;
